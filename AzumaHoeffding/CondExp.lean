@@ -9,47 +9,74 @@ noncomputable section
 # Module 2: Indicator Variables, Partitions & Conditional Expectation (`CondExp`)
 
 ## Goals for this file
-1. **Indicator Random Variables (`indicator`)**:
-   Turn an event `A : Event Ω` into a `{0, 1}`-valued random variable:
-   `indicator (A : Event Ω) : Ω → ℝ := fun ω => if ω ∈ A then 1 else 0`
-   - Prove `expect_indicator : 𝔼[μ, indicator A] = ℙ[μ, A]`
+1. **Indicator random variables**:
+   - Turn an event into a `{0, 1}`-valued random variable.
+   - Prove that its expectation equals the probability of the event.
 
-2. **Partitions (`Partition Ω`)**:
-   Represent a partition of `[Fintype Ω]` into disjoint blocks via an equivalence
-   relation `rel : Ω → Ω → Prop` (`refl`, `symm`, `trans` — or `equiv : Equivalence rel`).
-   - Define the block of `ω`:
-     `Partition.block (P : Partition Ω) (ω : Ω) : Event Ω := Finset.univ.filter (P.rel ω)`
-   - Basic block lemmas:
-     - `mem_block`: `ω' ∈ P.block ω ↔ P.rel ω ω'`
-     - `self_mem_block`: `ω ∈ P.block ω`
-     - `block_eq_of_rel`: `P.rel ω₁ ω₂ → P.block ω₁ = P.block ω₂`
-   - **Partition induced by a random variable (`Partition.ofFun`)**:
-     Given `Y : Ω → β`, define `Partition.ofFun Y` with `rel ω₁ ω₂ := Y ω₁ = Y ω₂`.
-     *(In particular, `Partition.ofFun (indicator B)` is the 2-block partition `{B, Bᶜ}`!)*
+2. **Partitions**:
+   - Represent a partition of `Ω` via an equivalence relation on outcomes.
+   - Define the block (equivalence class) containing an outcome, and prove basic
+     membership/equality properties (an outcome belongs to its own block; equivalent
+     outcomes have the exact same block).
+   - Construct the partition induced by any function / random variable `Y`.
 
-3. **Block-Constant Random Variables (`ConstantOn P X`)**:
-   Define `ConstantOn (P : Partition Ω) (X : Ω → ℝ) : Prop := ∀ ω₁ ω₂, P.rel ω₁ ω₂ → X ω₁ = X ω₂`.
-   (Meaning: knowing which block `ω` lies in determines `X ω`.)
+3. **Block-constant random variables**:
+   - Define what it means for a random variable to be constant on each block of a partition.
 
-4. **Conditional Expectation (`condExpect`)**:
-   Always takes a partition `P` and a random variable `X : Ω → ℝ`, returning a random variable `Ω → ℝ`:
-   `condExpect μ P X ω := (∑ ω' ∈ P.block ω, X ω' * μ.pmf ω') / ℙ[μ, P.block ω]`
-   *(Conditional probability is just `condExpect μ P (indicator A)`, and conditioning on a
-   random variable `Y` or event `B` is `condExpect μ (Partition.ofFun Y) X` or
-   `condExpect μ (Partition.ofFun (indicator B)) X`. In Lean, `x / 0 = 0` handles zero-prob blocks.)*
+4. **Conditional expectation**:
+   - Define conditional expectation of a random variable given a partition (weighted
+     average over each outcome's block).
+   - Prove core properties:
+     - Conditional expectation is itself block-constant.
+     - Conditional expectation of a constant (on positive-probability blocks).
+     - Linearity (addition and scalar multiplication) and monotonicity.
+     - **Pulling out a block-constant factor**: if `Y` is constant on `P`, then
+       `E[Y * Z | P] = Y * E[Z | P]`.
 
-5. **Core Properties of `condExpect`**:
-   - `condExpect_constantOn`: `ConstantOn P (condExpect μ P X)`
-   - `condExpect_const`: `ℙ[μ, P.block ω] ≠ 0 → condExpect μ P (fun _ => c) ω = c`
-   - `condExpect_add`: `condExpect μ P (X + Y) ω = condExpect μ P X ω + condExpect μ P Y ω`
-   - `condExpect_smul`: `condExpect μ P (fun ω' => c * X ω') ω = c * condExpect μ P X ω`
-   - `condExpect_mono`: `(∀ ω', X ω' ≤ Y ω') → condExpect μ P X ω ≤ condExpect μ P Y ω`
-   - **Pulling out a block-constant factor (`condExpect_mul_of_constantOn`)**:
-     If `ConstantOn P Y`, then
-     `condExpect μ P (fun ω' => Y ω' * Z ω') ω = Y ω * condExpect μ P Z ω`
-
-6. **Main Milestone — Law of Total Expectation (`expect_condExpect`)**:
-   `𝔼[μ, condExpect μ P X] = 𝔼[μ, X]`
-   *(Hint: group `Finset.univ` by the blocks `P.block ω` using `Finset.sum_fiberwise` or
-   sum over `Finset.univ.image P.block`.)*
+5. **Main Milestone — Law of Total Expectation**:
+   - Prove that taking the expectation of the conditional expectation recovers the
+     original expectation: `E[E[X | P]] = E[X]`.
 -/
+
+def indicator (A : Event Ω) : Ω → ℝ :=
+  fun ω => if ω ∈ A then 1 else 0
+
+variable {Ω : Type*} [Fintype Ω] (μ : FinProb Ω)
+
+theorem indicator_prob (A : Event Ω) : 𝔼[μ, (indicator A)] = ℙ[μ, A] := by
+  simp [expect, Event.prob]
+  simp [indicator]
+
+structure Partition (Ω : Type*) where
+  rel : Ω → Ω → Prop
+  equiv : Equivalence rel
+
+def Partition.block (P : Partition Ω) (ω : Ω) : Finset Ω :=
+  {w | P.rel ω w}
+
+theorem block_mem (P : Partition Ω) (ω : Ω) : ω ∈ P.block ω := by
+  simp [Partition.block]
+  exact Equivalence.refl P.equiv ω
+
+theorem block_eqq (P : Partition Ω) (ω₁ ω₂ : Ω) : P.rel ω₁ ω₂ ↔ P.block ω₂ = P.block ω₁ := by
+  constructor
+  · intro h
+    simp [Partition.block]
+    apply le_antisymm
+    · intro x hx
+      simp at hx ⊢ 
+      exact Equivalence.trans P.equiv h hx
+    · intro x hx
+      simp at hx ⊢
+      replace h := Equivalence.symm P.equiv h
+      exact Equivalence.trans P.equiv h hx
+  · simp [Partition.block]
+    intro h
+    have lefthas : ω₂ ∈ {w | P.rel ω₂ w} := by 
+      simp
+      exact Equivalence.refl P.equiv ω₂
+    rw [Finset.ext_iff] at h
+    simp at h lefthas
+    have righthas : P.rel ω₁ ω₂ := (h ω₂).mp lefthas 
+    exact righthas
+
