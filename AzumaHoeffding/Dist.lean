@@ -6,37 +6,6 @@ import Mathlib.Tactic
 
 open scoped BigOperators
 
-/-!
-# Module 1: Finite Probability Distributions (`Dist`)
-
-## Goals for this file
-1. **Distribution structure (`FinProb Ω`)**:
-   Define a probability distribution on a `[Fintype Ω]` as a weight function `p : Ω → ℝ`
-   satisfying:
-   - `nonneg : ∀ ω, 0 ≤ p ω`
-   - `sum_one : ∑ ω, p ω = 1`
-
-2. **Probability of an event (`prob`)**:
-   Given an event `A : Finset Ω` (or a decidable predicate `P : Ω → Prop`), define its
-   probability and prove basic properties:
-   - `0 ≤ prob A` and `prob A ≤ 1`
-   - `prob ∅ = 0` and `prob Finset.univ = 1`
-   - Monotonicity: `A ⊆ B → prob A ≤ prob B`
-
-3. **Expectation (`expect`)**:
-   Given a random variable `X : Ω → ℝ`, define `expect μ X := ∑ ω, μ.p ω * X ω` and prove:
-   - `expect_const`: expectation of a constant `c` is `c`
-   - `expect_add`: `expect μ (X + Y) = expect μ X + expect μ Y` (or pointwise `fun ω => X ω + Y ω`)
-   - `expect_mul_const` / `expect_smul`: `expect μ (fun ω => c * X ω) = c * expect μ X`
-   - `expect_mono`: `(∀ ω, X ω ≤ Y ω) → expect μ X ≤ expect μ Y`
-   - `expect_nonneg`: `(∀ ω, 0 ≤ X ω) → 0 ≤ expect μ X`
-
-4. **Main Milestone — Markov's Inequality**:
-   For a non-negative random variable `X : Ω → ℝ` (`∀ ω, 0 ≤ X ω`) and `a > 0`:
-   `prob μ (Finset.univ.filter fun ω => a ≤ X ω) ≤ expect μ X / a`
-   (or equivalently `a * prob μ {ω | a ≤ X ω} ≤ expect μ X`).
--/
-
 structure FinProb (Ω : Type*) [Fintype Ω] where
   pmf : Ω → ℝ
   nonneg : ∀ ω : Ω, 0 ≤ pmf ω
